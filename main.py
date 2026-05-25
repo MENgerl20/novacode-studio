@@ -219,13 +219,22 @@ class API:
             return {"results": results, "capped": False}
         except Exception as e: return {"error": str(e)}
 
-    def start_live_server(self, folder_path):
+    def start_live_server(self, folder_path, port=None):
         import socket
         if self.live_server:
             return {"status": "running", "port": self.live_server_port, "url": f"http://127.0.0.1:{self.live_server_port}"}
             
-        port = 5500
-        while port < 5600:
+        start_port = 5500
+        if port is not None:
+            try:
+                start_port = int(port)
+            except (ValueError, TypeError):
+                pass
+                
+        port = start_port
+        attempts = 0
+        max_attempts = 100
+        while attempts < max_attempts:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
                 s.bind(("", port))
@@ -233,7 +242,18 @@ class API:
                 break
             except OSError:
                 port += 1
-                
+                attempts += 1
+        else:
+            port = 5500
+            while port < 5600:
+                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                try:
+                    s.bind(("", port))
+                    s.close()
+                    break
+                except OSError:
+                    port += 1
+                 
         self.live_server_port = port
         self.live_server_folder = folder_path
         

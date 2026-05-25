@@ -24,6 +24,6 @@ export const api = {
     suggestFix: (code) => pywebview.api.suggest_fix(code),
 
     // Live Server features
-    startLiveServer: (path) => pywebview.api.start_live_server(path),
+    startLiveServer: (path, port) => pywebview.api.start_live_server(path, port),
     stopLiveServer: () => pywebview.api.stop_live_server()
 };

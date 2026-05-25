@@ -14,6 +14,7 @@ let monacoEditorRight = null;
 let currentTheme = 'nebula';
 let terminalCwd = 'C:/';
 let recentFolders = [];
+let treeFilterQuery = '';
 
 function syncState() {
     updateState({
@@ -37,6 +38,7 @@ class ToastNotificationManager {
             themeSelector.addEventListener('change', (e) => {
                 this.theme = e.target.value;
                 localStorage.setItem('novacode_toast_theme', this.theme);
+                saveAppPreferences();
                 this.show('info', 'Notification Style', `Theme changed to ${e.target.selectedOptions[0].text}`);
             });
         }
@@ -99,6 +101,7 @@ let toasts;
 // Init on Load
 document.addEventListener('DOMContentLoaded', () => {
     toasts = new ToastNotificationManager();
+    loadAppPreferences();
     initRecentFolders();
     setupUIEventListeners();
     setupShortcuts();
@@ -348,7 +351,7 @@ function initMonaco() {
             monacoEditor = monaco.editor.create(container, {
                 value: '',
                 language: 'plaintext',
-                theme: 'nebula-monaco',
+                theme: currentTheme + '-monaco',
                 automaticLayout: true,
                 fontSize: parseInt(document.getElementById('setting-font-size').value) || 14,
                 wordWrap: document.getElementById('setting-word-wrap').checked ? 'on' : 'off',
@@ -540,6 +543,7 @@ function setupUIEventListeners() {
                 activeBtn.textContent = 'Active';
                 activeBtn.disabled = true;
             }
+            saveAppPreferences();
         });
     });
 
@@ -551,24 +555,28 @@ function setupUIEventListeners() {
         if (monacoEditor) {
             monacoEditor.updateOptions({ fontSize: parseInt(val) });
         }
+        saveAppPreferences();
     });
 
     document.getElementById('setting-word-wrap').addEventListener('change', (e) => {
         if (monacoEditor) {
             monacoEditor.updateOptions({ wordWrap: e.target.checked ? 'on' : 'off' });
         }
+        saveAppPreferences();
     });
 
     document.getElementById('setting-line-numbers').addEventListener('change', (e) => {
         if (monacoEditor) {
             monacoEditor.updateOptions({ lineNumbers: e.target.checked ? 'on' : 'off' });
         }
+        saveAppPreferences();
     });
 
     document.getElementById('setting-minimap').addEventListener('change', (e) => {
         if (monacoEditor) {
             monacoEditor.updateOptions({ minimap: { enabled: e.target.checked } });
         }
+        saveAppPreferences();
     });
 
     // Preview Toggle Editor/Preview listener
@@ -845,7 +853,25 @@ function setupUIEventListeners() {
             }
             showStatusMessage("Autosave disabled");
         }
+        saveAppPreferences();
     });
+
+    // Tree Filter logic
+    const filterInput = document.getElementById('tree-filter-input');
+    if (filterInput) {
+        filterInput.addEventListener('input', (e) => {
+            treeFilterQuery = e.target.value.toLowerCase().trim();
+            renderTree();
+        });
+    }
+
+    // Live Server Port input change
+    const livePortInput = document.getElementById('setting-live-port');
+    if (livePortInput) {
+        livePortInput.addEventListener('change', () => {
+            saveAppPreferences();
+        });
+    }
 
     // Status bar interactions
     document.getElementById('status-sync-btn').addEventListener('click', () => {
@@ -994,10 +1020,35 @@ async function refreshWorkspace() {
     showStatusMessage("Workspace refreshed.");
 }
 
+// Filter helper functions
+function matchesFilter(name, query) {
+    if (!query) return true;
+    if (query.startsWith('*.')) {
+        const ext = query.substring(2);
+        return name.toLowerCase().endsWith('.' + ext);
+    }
+    return name.toLowerCase().includes(query);
+}
+
+function hasMatchingDescendant(dirPath, query) {
+    const items = folderContents.get(dirPath) || [];
+    for (const item of items) {
+        if (!item.is_directory) {
+            if (matchesFilter(item.name, query)) return true;
+        } else {
+            if (matchesFilter(item.name, query)) return true;
+            if (hasMatchingDescendant(item.path, query)) return true;
+        }
+    }
+    return false;
+}
+
 // Tree Builder (Recursive)
 function renderTree() {
     const container = document.getElementById('file-tree-root');
+    const filterContainer = document.getElementById('tree-filter-container');
     if (!openedFolder) {
+        if (filterContainer) filterContainer.style.display = 'none';
         container.innerHTML = `
             <div class="empty-tree-state">
                 <p>You have not opened a workspace yet.</p>
@@ -1007,6 +1058,7 @@ function renderTree() {
         document.getElementById('btn-open-folder-tree').addEventListener('click', openFolder);
         return;
     }
+    if (filterContainer) filterContainer.style.display = 'block';
 
     container.innerHTML = '';
     const treeHTML = buildTreeHTML(openedFolder.path, 0);
@@ -1018,6 +1070,21 @@ function buildTreeHTML(dirPath, depth) {
     const items = folderContents.get(dirPath) || [];
 
     for (const item of items) {
+        // If filter query is active, check if this item should be visible
+        if (treeFilterQuery) {
+            if (item.is_directory) {
+                const matchesSelf = matchesFilter(item.name, treeFilterQuery);
+                const matchesNested = hasMatchingDescendant(item.path, treeFilterQuery);
+                if (!matchesSelf && !matchesNested) {
+                    continue;
+                }
+            } else {
+                if (!matchesFilter(item.name, treeFilterQuery)) {
+                    continue;
+                }
+            }
+        }
+
         const itemWrapper = document.createElement('div');
         itemWrapper.className = 'tree-item';
         
@@ -1038,8 +1105,8 @@ function buildTreeHTML(dirPath, depth) {
         // Chevron Arrow for Directory
         const arrowEl = document.createElement('span');
         arrowEl.className = 'node-arrow';
+        const isExpanded = item.is_directory && (expandedFolders.has(item.path) || (treeFilterQuery && hasMatchingDescendant(item.path, treeFilterQuery)));
         if (item.is_directory) {
-            const isExpanded = expandedFolders.has(item.path);
             arrowEl.innerHTML = `<i data-lucide="chevron-right"></i>`;
             if (isExpanded) {
                 arrowEl.classList.add('expanded');
@@ -1055,7 +1122,7 @@ function buildTreeHTML(dirPath, depth) {
         let iconClass = 'icon-file';
         
         if (item.is_directory) {
-            iconName = expandedFolders.has(item.path) ? 'folder-open' : 'folder';
+            iconName = isExpanded ? 'folder-open' : 'folder';
             iconClass = 'icon-folder';
         } else {
             if (fileExt === 'html') { iconName = 'code-2'; iconClass = 'icon-html'; }
@@ -1069,16 +1136,22 @@ function buildTreeHTML(dirPath, depth) {
         iconEl.innerHTML = `<i data-lucide="${iconName}" class="${iconClass}"></i>`;
         nodeEl.appendChild(iconEl);
 
-        // Name text
+        // Name text with match highlighting
         const nameEl = document.createElement('span');
         nameEl.className = 'node-name';
-        nameEl.textContent = item.name;
+        if (treeFilterQuery && matchesFilter(item.name, treeFilterQuery)) {
+            const queryForRegex = treeFilterQuery.startsWith('*.') ? treeFilterQuery.substring(2) : treeFilterQuery;
+            const regex = new RegExp(`(${escapeRegex(queryForRegex)})`, 'gi');
+            nameEl.innerHTML = item.name.replace(regex, '<mark class="filter-highlight">$1</mark>');
+        } else {
+            nameEl.textContent = item.name;
+        }
         nodeEl.appendChild(nameEl);
 
         itemWrapper.appendChild(nodeEl);
 
         // Render Sub-folder if expanded
-        if (item.is_directory && expandedFolders.has(item.path)) {
+        if (item.is_directory && isExpanded) {
             const subTreeEl = buildTreeHTML(item.path, depth + 1);
             itemWrapper.appendChild(subTreeEl);
         }
@@ -2009,7 +2082,10 @@ async function startLiveServer() {
     }
     
     showStatusMessage("Starting Live Server...");
-    const res = await api.startLiveServer(openedFolder.path);
+    const portEl = document.getElementById('setting-live-port');
+    const customPort = portEl ? parseInt(portEl.value) : 5500;
+    
+    const res = await api.startLiveServer(openedFolder.path, customPort);
     if (res && res.status === 'success') {
         isLiveServerRunning = true;
         liveServerPort = res.port;
@@ -2096,3 +2172,68 @@ document.getElementById('status-live-btn').addEventListener('click', () => {
         startLiveServer();
     }
 });
+
+// App Settings Preferences Persistence
+function saveAppPreferences() {
+    const prefs = {
+        fontSize: parseInt(document.getElementById('setting-font-size').value) || 14,
+        wordWrap: document.getElementById('setting-word-wrap').checked,
+        lineNumbers: document.getElementById('setting-line-numbers').checked,
+        minimap: document.getElementById('setting-minimap').checked,
+        autosave: document.getElementById('setting-autosave').checked,
+        theme: currentTheme || 'nebula',
+        toastTheme: (toasts && toasts.theme) ? toasts.theme : 'neon',
+        livePort: parseInt(document.getElementById('setting-live-port')?.value) || 5500
+    };
+    localStorage.setItem('novacode_preferences', JSON.stringify(prefs));
+}
+
+function loadAppPreferences() {
+    try {
+        const prefsStr = localStorage.getItem('novacode_preferences');
+        if (!prefsStr) return;
+        const prefs = JSON.parse(prefsStr);
+        
+        if (prefs.fontSize !== undefined) {
+            document.getElementById('setting-font-size').value = prefs.fontSize;
+            document.getElementById('label-font-size').textContent = prefs.fontSize + 'px';
+        }
+        if (prefs.wordWrap !== undefined) {
+            document.getElementById('setting-word-wrap').checked = prefs.wordWrap;
+        }
+        if (prefs.lineNumbers !== undefined) {
+            document.getElementById('setting-line-numbers').checked = prefs.lineNumbers;
+        }
+        if (prefs.minimap !== undefined) {
+            document.getElementById('setting-minimap').checked = prefs.minimap;
+        }
+        if (prefs.autosave !== undefined) {
+            document.getElementById('setting-autosave').checked = prefs.autosave;
+            setTimeout(() => {
+                const event = new Event('change');
+                document.getElementById('setting-autosave').dispatchEvent(event);
+            }, 100);
+        }
+        if (prefs.theme !== undefined) {
+            applyTheme(prefs.theme);
+            syncThemeCardsActive(prefs.theme);
+        }
+        if (prefs.toastTheme !== undefined) {
+            const toastSelect = document.getElementById('setting-toast-theme');
+            if (toastSelect) {
+                toastSelect.value = prefs.toastTheme;
+                if (toasts) {
+                    toasts.theme = prefs.toastTheme;
+                }
+            }
+        }
+        if (prefs.livePort !== undefined) {
+            const portInput = document.getElementById('setting-live-port');
+            if (portInput) {
+                portInput.value = prefs.livePort;
+            }
+        }
+    } catch (e) {
+        console.error("Error loading preferences:", e);
+    }
+}
