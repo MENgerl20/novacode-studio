@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NovaCode Studio</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-nebula">
+    <div class="app-container">
+        <!-- Custom Title Bar -->
+        <div class="custom-title-bar">
+            <div class="drag-region">NovaCode Studio</div>
+            <div class="window-controls">
+                <button onclick="pywebview.api.minimize()">-</button>
+                <button onclick="pywebview.api.toggle_maximize()">□</button>
+                <button onclick="pywebview.api.destroy()">×</button>
+            </div>
+        </div>
+
+        <!-- Top Title Bar / Control Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <div class="app-logo">
+                    <img src="assets/logo.png" alt="NovaCode" id="img-logo">
+                </div>
+                <div class="menu-items">
+                    <div class="menu-item-container">
+                        <span class="menu-item" id="menu-file">File</span>
+                        <div class="dropdown-menu" id="dropdown-file">
+                            <div class="dropdown-item" id="dd-file-newfile">New File</div>
+                            <div class="dropdown-item" id="dd-file-newfolder">New Folder</div>
+                            <div class="dropdown-item" id="dd-file-open">Open Folder...</div>
+                            <div class="dropdown-divider"></div>
+                            <div class="dropdown-item" id="dd-file-save">Save (Ctrl+S)</div>
+                        </div>
+                    </div>
+                    <div class="menu-item-container">
+                        <span class="menu-item" id="menu-edit">Edit</span>
+                        <div class="dropdown-menu" id="dropdown-edit">
+                            <div class="dropdown-item" id="dd-edit-find">Find (Search Panel)</div>
+                        </div>
+                    </div>
+                    <div class="menu-item-container">
+                        <span class="menu-item" id="menu-view">View</span>
+                        <div class="dropdown-menu" id="dropdown-view">
+                            <div class="dropdown-item" id="dd-view-sidebar">Toggle Sidebar</div>
+                            <div class="dropdown-item" id="dd-view-terminal">Toggle Terminal</div>
+                        </div>
+                    </div>
+                    <div class="menu-item-container">
+                        <span class="menu-item" id="menu-help">Help</span>
+                        <div class="dropdown-menu" id="dropdown-help">
+                            <div class="dropdown-item" id="dd-help-about">About NovaCode</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="header-center">
+                <div class="search-bar-container">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" placeholder="Search workspace files..." id="global-nav-search" disabled>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <span class="window-title" id="app-title-text">NovaCode Studio - Start</span>
+            </div>
+        </header>
+
+        <!-- Main Workspace Area -->
+        <main class="workspace-area">
+            <!-- Sidebar Navigation Icons -->
+            <nav class="sidebar-nav" id="sidebar-navigation">
+                <div class="nav-top">
+                    <button class="nav-btn active" id="btn-nav-explorer" title="Explorer (Ctrl+Shift+E)">
+                        <i data-lucide="files"></i>
+                        <span class="active-indicator"></span>
+                    </button>
+                    <button class="nav-btn" id="btn-nav-search" title="Search (Ctrl+Shift+F)">
+                        <i data-lucide="search"></i>
+                        <span class="active-indicator"></span>
+                    </button>
+                    <button class="nav-btn" id="btn-nav-git" title="Source Control (Ctrl+Shift+G)">
+                        <i data-lucide="git-branch"></i>
+                        <span class="active-indicator"></span>
+                    </button>
+                    <button class="nav-btn" id="btn-nav-plugins" title="Plugins">
+                        <i data-lucide="package"></i>
+                        <span class="active-indicator"></span>
+                    </button>
+                    <button class="nav-btn" id="btn-nav-extensions" title="Extensions / Themes">
+                        <i data-lucide="grid"></i>
+                        <span class="active-indicator"></span>
+                    </button>
+                </div>
+                <div class="nav-bottom">
+                    <button class="nav-btn" id="btn-nav-settings" title="Settings (Ctrl+,)">
+                        <i data-lucide="settings"></i>
+                        <span class="active-indicator"></span>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- Collapsible Sidebar Panel -->
+            <aside class="sidebar-panel" id="sidebar-panel-container">
+                <!-- 1. EXPLORER PANEL -->
+                <div class="panel-content active" id="panel-explorer">
+                    <div class="panel-header">
+                        <h2>Explorer</h2>
+                        <div class="panel-actions">
+                            <button id="btn-explorer-new-file" title="New File" disabled><i data-lucide="file-plus"></i></button>
+                            <button id="btn-explorer-new-folder" title="New Folder" disabled><i data-lucide="folder-plus"></i></button>
+                            <button id="btn-explorer-refresh" title="Refresh" disabled><i data-lucide="refresh-cw"></i></button>
+                        </div>
+                    </div>
+                    <div class="workspace-section">
+                        <div class="workspace-header" id="workspace-header-toggle">
+                            <i data-lucide="chevron-down" class="toggle-icon"></i>
+                            <span class="workspace-title-text" id="workspace-name-display">NO FOLDER OPENED</span>
+                        </div>
+                        <div class="file-tree-container" id="file-tree-root">
+                            <!-- Empty State when no folder loaded -->
+                            <div class="empty-tree-state">
+                                <p>You have not opened a workspace yet.</p>
+                                <button class="btn btn-primary" id="btn-open-folder-tree">Open Folder</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. SEARCH PANEL -->
+                <div class="panel-content" id="panel-search">
+                    <div class="panel-header">
+                        <h2>Search Workspace</h2>
+                    </div>
+                    <div class="search-panel-body">
+                        <div class="search-input-group">
+                            <input type="text" id="search-query-input" placeholder="Search text...">
+                            <div class="search-options">
+                                <button id="btn-search-case" title="Match Case" class="opt-btn">Aa</button>
+                                <button id="btn-search-words" title="Match Whole Word" class="opt-btn"><u>Ab</u></button>
+                            </div>
+                        </div>
+                        <div class="search-results-container" id="search-results-list">
+                            <div class="empty-search-state">Type a query to search across files.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. GIT SOURCE CONTROL PANEL -->
+                <div class="panel-content" id="panel-git">
+                    <div class="panel-header">
+                        <h2>Source Control</h2>
+                    </div>
+                    <div class="git-panel-body">
+                        <div class="git-status-section">
+                            <div class="git-status-header">
+                                <span>Changes</span>
+                                <span class="git-badge" id="git-changes-count">0</span>
+                            </div>
+                            <div class="git-changes-list" id="git-changes-container">
+                                <div class="git-empty-state">No changes detected in workspace.</div>
+                            </div>
+                        </div>
+                        <div class="git-commit-box">
+                            <textarea id="git-commit-message" placeholder="Commit message (Ctrl+Enter to commit)"></textarea>
+                            <button class="btn btn-primary" id="btn-git-commit">Commit to main</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. PLUGINS PANEL -->
+                <div class="panel-content" id="panel-plugins">
+                    <div class="panel-header"><h2>Plugins Marketplace</h2></div>
+                    <div class="plugins-panel-body">
+                        <div class="plugin-card" id="plugin-ai-assistant">
+                            <h3>AI Assistant</h3>
+                            <p>Intelligent code correction and analysis tool.</p>
+                            <div class="plugin-controls">
+                                <button class="btn btn-primary" id="btn-plugin-install">Install</button>
+                                <button class="btn btn-secondary hidden" id="btn-plugin-uninstall">Delete</button>
+                                <button class="btn btn-secondary hidden" id="btn-plugin-toggle">Pause</button>
+                            </div>
+                            <div class="progress-bar hidden" id="plugin-progress"><div id="progress-fill"></div></div>
+                        </div>
+
+                        <div class="plugin-card" id="plugin-live-server" style="margin-top: 12px;">
+                            <h3>Live Server Preview</h3>
+                            <p>Launch a local development server with live reload right inside your editor.</p>
+                            <div class="plugin-controls">
+                                <button class="btn btn-primary" id="btn-live-server-install">Install</button>
+                                <button class="btn btn-secondary hidden" id="btn-live-server-uninstall">Delete</button>
+                            </div>
+                            <div class="progress-bar hidden" id="live-server-progress"><div id="live-server-progress-fill" style="height: 100%; background: var(--accent-color); width: 0%; transition: width 0.3s;"><div id="live-server-progress-fill-inner"></div></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. EXTENSIONS / THEMES PANEL -->
+                <div class="panel-content" id="panel-extensions">
+                    <div class="panel-header">
+                        <h2>Theme Studio</h2>
+                    </div>
+                    <div class="themes-panel-body">
+                        <div class="theme-card active" data-theme="nebula">
+                            <div class="theme-color-preview preview-nebula"></div>
+                            <div class="theme-info">
+                                <h3>Dark Nebula</h3>
+                                <p>Deep cosmic violet, starlight blue, and glowing neon accents.</p>
+                                <button class="btn btn-secondary btn-apply-theme" disabled>Active</button>
+                            </div>
+                        </div>
+                        <div class="theme-card" data-theme="cyberpunk">
+                            <div class="theme-color-preview preview-cyberpunk"></div>
+                            <div class="theme-info">
+                                <h3>Cyberpunk 2077</h3>
+                                <p>High contrast dark background with electric yellow and hot pink.</p>
+                                <button class="btn btn-secondary btn-apply-theme">Apply</button>
+                            </div>
+                        </div>
+                        <div class="theme-card" data-theme="mint">
+                            <div class="theme-color-preview preview-mint"></div>
+                            <div class="theme-info">
+                                <h3>Forest Mint</h3>
+                                <p>Earth tones, deep forest greens, and refreshing mint styling.</p>
+                                <button class="btn btn-secondary btn-apply-theme">Apply</button>
+                            </div>
+                        </div>
+                        <div class="theme-card" data-theme="sakura">
+                            <div class="theme-color-preview preview-sakura"></div>
+                            <div class="theme-info">
+                                <h3>Sakura Light</h3>
+                                <p>Delicate bright pink and cherry blossom layout for daytime coding.</p>
+                                <button class="btn btn-secondary btn-apply-theme">Apply</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. SETTINGS PANEL -->
+                <div class="panel-content" id="panel-settings">
+                    <div class="panel-header">
+                        <h2>Settings</h2>
+                    </div>
+                    <div class="settings-panel-body">
+                        <div class="settings-group">
+                            <label>Text Editor</label>
+                            <div class="setting-item">
+                                <span>Font Size (px)</span>
+                                <div class="setting-input-wrapper">
+                                    <input type="range" id="setting-font-size" min="10" max="24" value="14">
+                                    <span id="label-font-size">14px</span>
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span>Word Wrap</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="setting-word-wrap" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="setting-item">
+                                <span>Line Numbers</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="setting-line-numbers" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="setting-item">
+                                <span>Minimap</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="setting-minimap" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="settings-group">
+                            <label>Application settings</label>
+                            <div class="setting-item">
+                                <span>Render Hardware Acceleration</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="setting-hw-accel" checked disabled>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="setting-item">
+                                <span>Auto Save</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="setting-autosave">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="setting-item">
+                                <span>Notification Style</span>
+                                <select id="setting-toast-theme" class="setting-select">
+                                    <option value="neon">Default Neon</option>
+                                    <option value="minimal">Minimal Classic</option>
+                                    <option value="solid">High-Contrast Solid</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="settings-group">
+                            <label>About</label>
+                            <div class="about-card">
+                                <strong>NovaCode Studio Desktop</strong>
+                                <span>Version 1.0.0</span>
+                                <span>Powered by pywebview & Monaco Editor</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Editor and Workspace Container -->
+            <section class="editor-container" id="workspace-container">
+                <!-- Editor Tabs Header -->
+                <div class="editor-tabs-bar" id="tabs-bar">
+                    <!-- Tabs will be rendered here dynamically -->
+                    <div class="tabs-scroll-container" id="tabs-list">
+                        <!-- Example tab: <div class="tab active"><i data-lucide="file-code" class="tab-icon"></i><span>main.js</span><i data-lucide="x" class="tab-close"></i></div> -->
+                    </div>
+                    <div class="editor-pane-actions" style="margin-left: auto; padding-right: 12px; display: flex; align-items: center;">
+                        <button class="pane-btn" id="btn-split-right" title="Split Editor Right"><i data-lucide="columns"></i></button>
+                    </div>
+                </div>
+
+                <!-- Breadcrumbs Bar -->
+                <div class="breadcrumbs-bar" id="breadcrumbs-bar"></div>
+
+                <!-- Editor Inner Workspace -->
+                <div class="editor-workspace" id="editor-workspace-area">
+                    <div id="editor-grid-container" class="editor-grid-container" style="height: 100%; width: 100%;">
+                        <!-- Left Editor Pane -->
+                        <div id="editor-pane-left" class="editor-pane" style="height: 100%;">
+                            <!-- Monaco Editor container -->
+                            <div id="monaco-editor-target" class="editor-target-view hidden"></div>
+
+                            <!-- Preview Viewer Container -->
+                            <div id="preview-viewer-container" class="preview-viewer-container hidden">
+                                <div class="preview-viewer-header">
+                                    <span class="preview-title" id="preview-title-text">Preview</span>
+                                    <button class="btn btn-secondary" id="btn-preview-toggle-editor" style="font-size: 11px; padding: 4px 10px;">Show Editor</button>
+                                </div>
+                                <div class="preview-viewer-body" id="preview-viewer-body"></div>
+                            </div>
+                        </div>
+
+                        <!-- Right Editor Pane -->
+                        <div id="editor-pane-right" class="editor-pane hidden" style="height: 100%;">
+                            <div class="editor-pane-header">
+                                <div class="editor-pane-tabs" style="padding-left: 10px; display: flex; align-items: center; font-size: 12px; color: var(--text-secondary);">
+                                    <i data-lucide="file-code" style="width: 14px; height: 14px; margin-right: 6px;"></i>
+                                    <span id="right-pane-filename">Split View</span>
+                                </div>
+                                <div class="editor-pane-actions">
+                                    <button class="pane-btn" id="btn-close-split" title="Close Split Editor"><i data-lucide="x"></i></button>
+                                </div>
+                            </div>
+                            <div id="monaco-editor-target-right" class="editor-target-view" style="height: calc(100% - 35px);"></div>
+                        </div>
+                    </div>
+
+                    <!-- Welcome Screen -->
+                    <div class="welcome-screen" id="welcome-screen-view">
+                        <div class="welcome-hero">
+                            <div class="welcome-artwork-container">
+                                <img src="assets/welcome_bg.png" alt="NovaCode Space" class="welcome-artwork" id="welcome-bg-image">
+                            </div>                            <div class="welcome-info-box">
+                                <h1 class="welcome-title">NovaCode Studio</h1>
+                                <p class="welcome-tagline">A sleek, neon-infused development environment</p>
+                                
+                                <div class="welcome-actions">
+                                    <button class="btn btn-primary btn-large" id="btn-welcome-open-folder">
+                                        <i data-lucide="folder-open"></i> Open Directory...
+                                    </button>
+                                    <button class="btn btn-secondary btn-large" id="btn-welcome-new-file">
+                                        <i data-lucide="plus"></i> Create New File
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="welcome-sections-grid">
+                            <div class="welcome-grid-col">
+                                <h3><i data-lucide="clock"></i> Recent workspaces</h3>
+                                <div class="recent-list" id="welcome-recent-list">
+                                    <div class="recent-empty">No recent folders opened.</div>
+                                </div>
+                            </div>
+                            <div class="welcome-grid-col">
+                                <h3><i data-lucide="keyboard"></i> Shortcuts reference</h3>
+                                <div class="shortcuts-list">
+                                    <div class="shortcut-item">
+                                        <span class="shortcut-desc">Open Folder</span>
+                                        <kbd class="shortcut-keys">Ctrl + O</kbd>
+                                    </div>
+                                    <div class="shortcut-item">
+                                        <span class="shortcut-desc">Save File</span>
+                                        <kbd class="shortcut-keys">Ctrl + S</kbd>
+                                    </div>
+                                    <div class="shortcut-item">
+                                        <span class="shortcut-desc">Find Text</span>
+                                        <kbd class="shortcut-keys">Ctrl + F</kbd>
+                                    </div>
+                                    <div class="shortcut-item">
+                                        <span class="shortcut-desc">Toggle Terminal</span>
+                                        <kbd class="shortcut-keys">Ctrl + `</kbd>
+                                    </div>
+                                    <div class="shortcut-item">
+                                        <span class="shortcut-desc">Close Current Tab</span>
+                                        <kbd class="shortcut-keys">Ctrl + W</kbd>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Collapsible Terminal/Output Panel -->
+                <div class="bottom-panel collapsed" id="bottom-panel-container">
+                    <div class="bottom-panel-header">
+                        <div class="panel-tabs">
+                            <button class="panel-tab-btn active" id="btn-terminal-tab" data-tab="terminal">Terminal</button>
+                            <button class="panel-tab-btn" id="btn-output-tab" data-tab="output">Output</button>
+                            <button class="panel-tab-btn" id="btn-problems-tab" data-tab="problems">Problems</button>
+                        </div>
+                        <div class="panel-header-controls">
+                            <button id="btn-terminal-clear" title="Clear Console"><i data-lucide="trash-2"></i></button>
+                            <button id="btn-terminal-toggle-height" title="Toggle Size"><i data-lucide="expand"></i></button>
+                            <button id="btn-terminal-close" title="Close Panel"><i data-lucide="x"></i></button>
+                        </div>
+                    </div>
+                    
+                    <div class="bottom-panel-body">
+                        <!-- Terminal View -->
+                        <div class="bottom-tab-content active" id="tab-content-terminal">
+                            <div class="terminal-screen" id="terminal-screen-log">
+                                <div class="terminal-log-output" id="terminal-output-text">
+                                    <div class="terminal-welcome">NovaCode Studio Terminal v1.0.0</div>
+                                    <div class="terminal-welcome">Type commands below. Executes in your workspace folder.</div>
+                                </div>
+                                <div class="terminal-input-line">
+                                    <span class="terminal-prompt" id="terminal-prompt-str">C:\Users&gt;</span>
+                                    <input type="text" class="terminal-input" id="terminal-input-box" placeholder="run commands...">
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Output View -->
+                        <div class="bottom-tab-content" id="tab-content-output">
+                            <pre class="output-screen" id="output-screen-log">NovaCode Log Output initialized...</pre>
+                        </div>
+                        <!-- Problems View -->
+                        <div class="bottom-tab-content" id="tab-content-problems">
+                            <div class="problems-screen" id="problems-screen-log">
+                                <div class="problem-iteminfo"><i data-lucide="info" class="prob-icon-info"></i> No errors or warnings detected in the workspace.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Application Status Bar -->
+        <footer class="app-status-bar">
+            <div class="status-left">
+                <div class="status-item status-branch" id="status-git-branch-info">
+                    <i data-lucide="git-fork"></i>
+                    <span>main</span>
+                </div>
+                <div class="status-item text-success" id="status-sync-btn">
+                    <i data-lucide="refresh-cw"></i>
+                    <span>Synced</span>
+                </div>
+                <!-- Go Live Status Button (Hidden until plugin installed) -->
+                <button class="status-item status-live-server hidden" id="status-live-btn" title="Start Live Server">
+                    <i data-lucide="radio"></i>
+                    <span>Go Live</span>
+                </button>
+            </div>
+            
+            <div class="status-center" id="status-center-message">
+                Ready
+            </div>
+            
+            <div class="status-right">
+                <div class="status-item" id="status-editor-pos">Ln 1, Col 1</div>
+                <div class="status-item">Spaces: 4</div>
+                <div class="status-item" id="status-editor-encoding">UTF-8</div>
+                <div class="status-item" id="status-editor-lang">Plain Text</div>
+                <div class="status-item brand-tag">NovaCode v1.0.0</div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Command Palette Overlay -->
+    <div id="command-palette" class="command-palette-overlay hidden">
+        <div class="command-palette-box">
+            <div class="command-palette-search">
+                <i data-lucide="search"></i>
+                <input type="text" id="command-palette-input" placeholder="Type a command to execute..." autocomplete="off">
+            </div>
+            <div id="command-palette-list" class="command-palette-list"></div>
+        </div>
+    </div>
+
+    <!-- Dialog Popups (New File, New Folder, Confirmation) -->
+    <div class="dialog-overlay hidden" id="dialog-overlay-wrapper">
+        <div class="dialog-box">
+            <div class="dialog-header">
+                <h3 id="dialog-title-text">Dialog Title</h3>
+                <button class="dialog-close-btn" id="btn-dialog-close"><i data-lucide="x"></i></button>
+            </div>
+            <div class="dialog-body">
+                <p id="dialog-body-desc">Enter details below:</p>
+                <input type="text" id="dialog-text-input" class="dialog-input">
+            </div>
+            <div class="dialog-footer">
+                <button class="btn btn-secondary" id="btn-dialog-cancel">Cancel</button>
+                <button class="btn btn-primary" id="btn-dialog-confirm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monaco Editor Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
+    <!-- Script Logic -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>

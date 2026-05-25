@@ -1,0 +1,14 @@
+# Python Advanced Knowledge Base
+
+1. Syntax: Every opening bracket '(', '[', '{' must have a corresponding closing bracket.
+2. Syntax: Every function or loop (def, if, while, for) must end with a colon (:).
+3. Syntax: All logic blocks must be indented consistently with 4 spaces.
+4. print: Use print("text") with quotes.
+5. Variables: Define variables before using them in calculations.
+6. Exception Handling: Use try-except blocks for input conversion (float()).
+7. Logic: Check for division by zero before dividing by a variable.
+8. Structure: The `if __name__ == "__main__":` block is the standard entry point.
+9. Calculator Logic: Handle operations (+, -, *, /) inside a loop. Use 'q' to break the loop.
+10. Input: Always cast user input with float() or int() for math.
+11. Completion: If a function definition like 'calculator(' is missing the closing ')', append it.
+12. General: Fix missing colons, brackets, or quotes in common expressions.
