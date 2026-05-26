@@ -14,6 +14,7 @@ export const api = {
     createFile: (dirPath, name) => pywebview.api.create_file(dirPath, name),
     createDirectory: (dirPath, name) => pywebview.api.create_directory(dirPath, name),
     deletePath: (path) => pywebview.api.delete_path(path),
+    renamePath: (oldPath, newName) => pywebview.api.rename_path(oldPath, newName),
 
     // Search and Terminal
     executeCommand: (cmd, cwd) => pywebview.api.execute_command(cmd, cwd),

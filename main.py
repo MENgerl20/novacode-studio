@@ -172,6 +172,15 @@ class API:
             return {"success": True}
         except Exception as e: return {"error": str(e)}
 
+    def rename_path(self, old_path, new_name):
+        try:
+            if not os.path.exists(old_path): return {"error": "Path does not exist"}
+            parent_dir = os.path.dirname(old_path)
+            new_path = os.path.join(parent_dir, new_name)
+            os.rename(old_path, new_path)
+            return {"success": True, "path": new_path.replace('\\', '/')}
+        except Exception as e: return {"error": str(e)}
+
     def execute_command(self, command, cwd=None):
         try:
             if not cwd or not os.path.exists(cwd): cwd = os.path.expanduser('~')

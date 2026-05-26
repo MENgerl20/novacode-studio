@@ -121,6 +121,7 @@ window.addEventListener('pywebviewready', () => {
     // Initialize Monaco Editor
     initMonaco().then(() => {
         showStatusMessage('Monaco Editor loaded. Ready.');
+        loadWorkspaceState();
     });
 });
 
@@ -128,6 +129,7 @@ let isPaletteOpen = false;
 let paletteSelectedIndex = 0;
 let filteredCommands = [];
 let isZenMode = false;
+let paletteMode = 'commands'; // 'commands' or 'languages'
 
 function setupCommandPalette() {
     const paletteEl = document.getElementById('command-palette');
@@ -177,6 +179,29 @@ function setupCommandPalette() {
         { id: 'run-ai', label: 'AI: Suggest Code Corrections', shortcut: 'Ctrl + I', action: () => runAssistant() }
     ];
 
+    // Languages registry
+    const languagesRegistry = [
+        { label: 'Python', shortcut: 'python', action: () => setLanguageMode('python') },
+        { label: 'JavaScript', shortcut: 'javascript', action: () => setLanguageMode('javascript') },
+        { label: 'TypeScript', shortcut: 'typescript', action: () => setLanguageMode('typescript') },
+        { label: 'HTML', shortcut: 'html', action: () => setLanguageMode('html') },
+        { label: 'CSS', shortcut: 'css', action: () => setLanguageMode('css') },
+        { label: 'JSON', shortcut: 'json', action: () => setLanguageMode('json') },
+        { label: 'Markdown', shortcut: 'markdown', action: () => setLanguageMode('markdown') },
+        { label: 'Plain Text', shortcut: 'plaintext', action: () => setLanguageMode('plaintext') }
+    ];
+
+    window.openLanguageSelector = () => {
+        paletteMode = 'languages';
+        isPaletteOpen = true;
+        paletteEl.classList.remove('hidden');
+        inputEl.value = '';
+        inputEl.placeholder = 'Select Language Mode...';
+        paletteSelectedIndex = 0;
+        filterCommands('');
+        inputEl.focus();
+    };
+
     // Listen for Ctrl+Shift+P and Escape
     window.addEventListener('keydown', (e) => {
         if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
@@ -198,6 +223,8 @@ function setupCommandPalette() {
     }
 
     function openPalette() {
+        paletteMode = 'commands';
+        inputEl.placeholder = 'Type a command to execute...';
         isPaletteOpen = true;
         paletteEl.classList.remove('hidden');
         inputEl.value = '';
@@ -219,10 +246,11 @@ function setupCommandPalette() {
 
     function filterCommands(query) {
         const lowerQ = query.toLowerCase();
+        const registry = paletteMode === 'languages' ? languagesRegistry : commandsRegistry;
         if (!lowerQ) {
-            filteredCommands = [...commandsRegistry];
+            filteredCommands = [...registry];
         } else {
-            filteredCommands = commandsRegistry.filter(cmd => 
+            filteredCommands = registry.filter(cmd => 
                 cmd.label.toLowerCase().includes(lowerQ)
             );
         }
@@ -1000,6 +1028,7 @@ function loadWorkspace(workspaceData) {
     bottomPanel.classList.remove('collapsed');
     
     updateGitMockStatus();
+    saveWorkspaceState();
     
     setTimeout(() => { if (monacoEditor) monacoEditor.layout(); }, 300);
 }
@@ -1183,13 +1212,79 @@ async function handleNodeClick(item) {
     }
 }
 
-// File Dialog operations
+let activeContextMenuNode = null;
+
 function handleNodeContextMenu(e, item) {
-    showDialog("Delete Item", `Are you sure you want to delete "${item.name}"?`, "", (confirmed) => {
-        if (confirmed) {
-            deleteFileOrFolder(item.path);
-        }
-    }, true);
+    e.preventDefault();
+    e.stopPropagation();
+    
+    activeContextMenuNode = item;
+    
+    const menuEl = document.getElementById('context-menu');
+    if (!menuEl) return;
+    
+    menuEl.innerHTML = '';
+    
+    if (item.is_directory) {
+        menuEl.innerHTML = `
+            <div class="context-menu-item" id="ctx-new-file"><i data-lucide="file-plus"></i> New File...</div>
+            <div class="context-menu-item" id="ctx-new-folder"><i data-lucide="folder-plus"></i> New Folder...</div>
+            <div class="context-menu-separator"></div>
+            <div class="context-menu-item" id="ctx-rename"><i data-lucide="edit-3"></i> Rename...</div>
+            <div class="context-menu-item" id="ctx-delete" style="color: #ff5252;"><i data-lucide="trash-2"></i> Delete</div>
+        `;
+    } else {
+        menuEl.innerHTML = `
+            <div class="context-menu-item" id="ctx-open"><i data-lucide="file-text"></i> Open File</div>
+            <div class="context-menu-item" id="ctx-open-split"><i data-lucide="columns"></i> Open to Side</div>
+            <div class="context-menu-separator"></div>
+            <div class="context-menu-item" id="ctx-rename"><i data-lucide="edit-3"></i> Rename...</div>
+            <div class="context-menu-item" id="ctx-delete" style="color: #ff5252;"><i data-lucide="trash-2"></i> Delete</div>
+        `;
+    }
+    
+    menuEl.classList.remove('hidden');
+    
+    const menuWidth = 160;
+    const menuHeight = item.is_directory ? 140 : 140;
+    
+    let left = e.clientX;
+    let top = e.clientY;
+    
+    if (left + menuWidth > window.innerWidth) {
+        left = window.innerWidth - menuWidth - 8;
+    }
+    if (top + menuHeight > window.innerHeight) {
+        top = window.innerHeight - menuHeight - 8;
+    }
+    
+    menuEl.style.left = `${left}px`;
+    menuEl.style.top = `${top}px`;
+    
+    lucide.createIcons();
+    
+    // Bind context menu items
+    if (item.is_directory) {
+        document.getElementById('ctx-new-file').addEventListener('click', () => createNewFileInFolder(item.path));
+        document.getElementById('ctx-new-folder').addEventListener('click', () => createNewFolderInFolder(item.path));
+    } else {
+        document.getElementById('ctx-open').addEventListener('click', () => openFile(item.path));
+        document.getElementById('ctx-open-split').addEventListener('click', () => {
+            openFile(item.path).then(() => {
+                const rightSplitBtn = document.getElementById('btn-split-right');
+                if (rightSplitBtn) rightSplitBtn.click();
+            });
+        });
+    }
+    
+    document.getElementById('ctx-rename').addEventListener('click', () => renamePath(item.path, item.name));
+    document.getElementById('ctx-delete').addEventListener('click', () => {
+        showDialog("Delete Item", `Are you sure you want to delete "${item.name}"?`, "", (confirmed) => {
+            if (confirmed) {
+                deleteFileOrFolder(item.path);
+            }
+        }, true);
+    });
 }
 
 async function deleteFileOrFolder(path) {
@@ -1347,6 +1442,7 @@ async function openFile(filepath) {
     // Breadcrumbs
     generateBreadcrumbs();
     syncState();
+    saveWorkspaceState();
 }
 
 function compileMarkdownToHtml(md) {
@@ -1563,11 +1659,21 @@ async function closeTab(filepath, force = false) {
     
     const file = openFiles[fileIndex];
     if (file.isUnsaved && !force) {
-        showDialog("Unsaved Changes", `"${file.name}" has unsaved changes. Close anyway?`, "", (confirmed) => {
-            if (confirmed) {
+        showThreeButtonDialog(
+            "Unsaved Changes",
+            `Do you want to save the changes you made to "${file.name}"?`,
+            async () => {
+                activeFile = filepath;
+                await saveActiveFile();
                 closeTab(filepath, true);
+            },
+            () => {
+                closeTab(filepath, true);
+            },
+            () => {
+                // Cancel (do nothing)
             }
-        }, true);
+        );
         return;
     }
     
@@ -1598,6 +1704,7 @@ async function closeTab(filepath, force = false) {
     
     updateGitMockStatus();
     syncState();
+    saveWorkspaceState();
 }
 
 async function saveActiveFile() {
@@ -1887,17 +1994,30 @@ function showDialog(title, description, defaultValue, callback, isConfirmOnly = 
 
 function hideDialog() {
     document.getElementById('dialog-overlay-wrapper').classList.add('hidden');
+    document.getElementById('btn-dialog-extra').classList.add('hidden');
+    document.getElementById('btn-dialog-confirm').textContent = "Confirm";
+    document.getElementById('btn-dialog-cancel').textContent = "Cancel";
     dialogCallback = null;
 }
 
 document.getElementById('btn-dialog-confirm').addEventListener('click', () => {
     if (dialogCallback) {
         const inputEl = document.getElementById('dialog-text-input');
-        if (inputEl.classList.contains('hidden')) {
+        const confirmBtn = document.getElementById('btn-dialog-confirm');
+        if (confirmBtn.textContent === "Save") {
+            dialogCallback('confirm');
+        } else if (inputEl.classList.contains('hidden')) {
             dialogCallback(true);
         } else {
             dialogCallback(inputEl.value);
         }
+    }
+    hideDialog();
+});
+
+document.getElementById('btn-dialog-extra').addEventListener('click', () => {
+    if (dialogCallback) {
+        dialogCallback('extra');
     }
     hideDialog();
 });
@@ -2173,6 +2293,19 @@ document.getElementById('status-live-btn').addEventListener('click', () => {
     }
 });
 
+// Click status bar language mode selector
+const statusLangBtn = document.getElementById('status-editor-lang');
+if (statusLangBtn) {
+    statusLangBtn.style.cursor = 'pointer';
+    statusLangBtn.addEventListener('click', () => {
+        if (activeFile) {
+            window.openLanguageSelector();
+        } else {
+            toasts.info("Language Selector", "Please open a file first to change its language mode.");
+        }
+    });
+}
+
 // App Settings Preferences Persistence
 function saveAppPreferences() {
     const prefs = {
@@ -2235,5 +2368,157 @@ function loadAppPreferences() {
         }
     } catch (e) {
         console.error("Error loading preferences:", e);
+    }
+}
+
+// Workspace State Persistence
+function saveWorkspaceState() {
+    if (openedFolder) {
+        localStorage.setItem('novacode_active_workspace', openedFolder.path);
+        localStorage.setItem('novacode_open_files', JSON.stringify(openFiles.map(f => f.filepath)));
+        localStorage.setItem('novacode_active_file', activeFile || '');
+    } else {
+        localStorage.removeItem('novacode_active_workspace');
+        localStorage.removeItem('novacode_open_files');
+        localStorage.removeItem('novacode_active_file');
+    }
+}
+
+async function loadWorkspaceState() {
+    try {
+        const savedWorkspace = localStorage.getItem('novacode_active_workspace');
+        if (!savedWorkspace) return;
+        
+        showStatusMessage(`Restoring workspace: ${savedWorkspace}...`);
+        const contents = await api.getDirContents(savedWorkspace);
+        if (contents && !contents.error) {
+            loadWorkspace({
+                path: savedWorkspace,
+                name: savedWorkspace.split('/').pop() || savedWorkspace,
+                contents: contents
+            });
+            
+            // Restore open files
+            const savedFilesStr = localStorage.getItem('novacode_open_files');
+            const savedActiveFile = localStorage.getItem('novacode_active_file');
+            if (savedFilesStr) {
+                const savedFiles = JSON.parse(savedFilesStr);
+                for (const filepath of savedFiles) {
+                    await openFile(filepath);
+                }
+                
+                if (savedActiveFile && savedFiles.includes(savedActiveFile)) {
+                    await openFile(savedActiveFile);
+                }
+            }
+        }
+    } catch (e) {
+        console.error("Error loading workspace state:", e);
+    }
+}
+
+// Rename & Subfolder file/folder operations
+async function renamePath(oldPath, oldName) {
+    showDialog("Rename Item", `Enter new name for "${oldName}":`, oldName, async (newName) => {
+        if (!newName || newName === oldName) return;
+        showStatusMessage(`Renaming ${oldName} to ${newName}...`);
+        const res = await api.renamePath(oldPath, newName);
+        if (res && res.success) {
+            showStatusMessage("Item renamed successfully.");
+            toasts.success("Renamed", `"${oldName}" has been renamed to "${newName}".`);
+            
+            // Update open files tab paths
+            const fileIndex = openFiles.findIndex(f => f.filepath === oldPath);
+            if (fileIndex !== -1) {
+                openFiles[fileIndex].filepath = res.path;
+                openFiles[fileIndex].name = newName;
+                if (activeFile === oldPath) {
+                    activeFile = res.path;
+                }
+                updateTabsUI();
+            }
+            
+            await refreshWorkspace();
+            saveWorkspaceState();
+        } else {
+            toasts.error("Rename Error", res ? res.error : "Unknown error");
+        }
+    });
+}
+
+function createNewFileInFolder(dirPath) {
+    showDialog("Create New File", `Create file in ${dirPath.split('/').pop() || dirPath}:`, "", async (filename) => {
+        if (!filename) return;
+        showStatusMessage(`Creating file ${filename}...`);
+        const res = await api.createFile(dirPath, filename);
+        if (res && res.success) {
+            showStatusMessage(`File ${filename} created.`);
+            toasts.success("File Created", `"${filename}" has been created.`);
+            await refreshWorkspace();
+            openFile(res.path);
+        } else {
+            toasts.error("File Creation Error", res ? res.error : "Unknown error");
+        }
+    });
+}
+
+function createNewFolderInFolder(dirPath) {
+    showDialog("Create New Directory", `Create directory in ${dirPath.split('/').pop() || dirPath}:`, "", async (dirname) => {
+        if (!dirname) return;
+        showStatusMessage(`Creating directory ${dirname}...`);
+        const res = await api.createDirectory(dirPath, dirname);
+        if (res && res.success) {
+            showStatusMessage(`Directory ${dirname} created.`);
+            toasts.success("Directory Created", `"${dirname}" has been created.`);
+            await refreshWorkspace();
+        } else {
+            toasts.error("Directory Creation Error", res ? res.error : "Unknown error");
+        }
+    });
+}
+
+// Three-Button Close Dialog for Unsaved Changes
+function showThreeButtonDialog(title, description, onConfirm, onExtra, onCancel) {
+    document.getElementById('dialog-title-text').textContent = title;
+    document.getElementById('dialog-body-desc').textContent = description;
+    
+    const inputEl = document.getElementById('dialog-text-input');
+    inputEl.classList.add('hidden');
+    
+    const confirmBtn = document.getElementById('btn-dialog-confirm');
+    const cancelBtn = document.getElementById('btn-dialog-cancel');
+    const extraBtn = document.getElementById('btn-dialog-extra');
+    
+    confirmBtn.textContent = "Save";
+    cancelBtn.textContent = "Cancel";
+    
+    extraBtn.textContent = "Don't Save";
+    extraBtn.classList.remove('hidden');
+    
+    document.getElementById('dialog-overlay-wrapper').classList.remove('hidden');
+    
+    dialogCallback = (action) => {
+        extraBtn.classList.add('hidden');
+        confirmBtn.textContent = "Confirm";
+        cancelBtn.textContent = "Cancel";
+        
+        if (action === 'confirm') {
+            onConfirm();
+        } else if (action === 'extra') {
+            onExtra();
+        } else {
+            onCancel();
+        }
+    };
+}
+
+// Language Selector Status bar helper
+function setLanguageMode(langId) {
+    if (!monacoEditor) return;
+    const model = monacoEditor.getModel();
+    if (model) {
+        monaco.editor.setModelLanguage(model, langId);
+        document.getElementById('status-editor-lang').textContent = langId.toUpperCase();
+        toasts.success("Language Mode", `Syntax highlighting changed to ${langId.toUpperCase()}`);
     }
 }

@@ -329,7 +329,7 @@
                             <label>About</label>
                             <div class="about-card">
                                 <strong>NovaCode Studio Desktop</strong>
-                                <span>Version 1.0.1</span>
+                                <span>Version 1.1.0</span>
                                 <span>Powered by pywebview & Monaco Editor</span>
                             </div>
                         </div>
@@ -513,7 +513,7 @@
                 <div class="status-item">Spaces: 4</div>
                 <div class="status-item" id="status-editor-encoding">UTF-8</div>
                 <div class="status-item" id="status-editor-lang">Plain Text</div>
-                <div class="status-item brand-tag">NovaCode v1.0.0</div>
+                <div class="status-item brand-tag">NovaCode v1.1.0</div>
             </div>
         </footer>
     </div>
@@ -544,11 +544,15 @@
                 <input type="text" id="dialog-text-input" class="dialog-input">
             </div>
             <div class="dialog-footer">
+                <button class="btn btn-danger hidden" id="btn-dialog-extra">Don't Save</button>
                 <button class="btn btn-secondary" id="btn-dialog-cancel">Cancel</button>
                 <button class="btn btn-primary" id="btn-dialog-confirm">Confirm</button>
             </div>
         </div>
     </div>
+
+    <!-- Context Menu -->
+    <div id="context-menu" class="context-menu hidden"></div>
 
     <!-- Monaco Editor Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
